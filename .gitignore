@@ -1,0 +1,6 @@
+# Local settings
+.claude/settings.local.json
+CLAUDE.local.md
+.obsidian/
+.DS_Store
+Thumbs.db
