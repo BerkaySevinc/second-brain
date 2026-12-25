@@ -7,7 +7,10 @@
 // SessionStart hook runs `recall.mjs forget`.
 //
 // 1. Common words (stop-words.mjs) are ignored.
-// 2. A word counts more the fewer notes it appears in, and more in a title than in the text.
+// 2. A word counts more the fewer notes it appears in, and more in a title, a summary or
+//    a subheading than in the text.
+// 3. A note needs two matching words, or one in its title. One word in a subheading is enough
+//    when it is all the message is about and no other note has it.
 import { readFileSync } from 'node:fs'
 import { sessionState } from './session-state.mjs'
 import { isStopWord } from './stop-words.mjs'
@@ -18,7 +21,7 @@ const MIN_WORD = 3
 // Words of the same stem: "kahve" and "kahvede", "note" and "notes".
 const MIN_STEM = 4
 const MAX_SUFFIX = 6
-const WEIGHT = { title: 3, summary: 2, text: 1 }
+const WEIGHT = { title: 3, heading: 2, summary: 2, text: 1 }
 
 /** Lower case without accents, so "İkinci", "ikinci" and "IKINCI" are the same word. */
 const fold = (text) =>
@@ -50,20 +53,22 @@ function search(message, notes) {
     note,
     title: words(`${note.title} ${note.name}`),
     summary: words(note.summary),
+    heading: words((note.text.match(/^##+ .+$/gm) ?? []).join(' ')),
     text: words(note.text),
   }))
   const matches = indexed.map((entry) => {
     const found = new Map()
     for (const word of wanted) {
-      const field = ['title', 'summary', 'text'].find((name) =>
+      const field = ['title', 'heading', 'summary', 'text'].find((name) =>
         entry[name].some((other) => sameStem(word, other)),
       )
       if (field) found.set(word, field)
     }
     return { note: entry.note, found }
   })
+  const countOf = (word) => matches.filter(({ found }) => found.has(word)).length
   const rarity = (word) => {
-    const count = matches.filter(({ found }) => found.has(word)).length
+    const count = countOf(word)
     // A word in more than half of the notes says nothing, once there are enough to tell.
     if (notes.length >= 6 && count > notes.length / 2) return 0
     return Math.log(1 + notes.length / count)
@@ -73,8 +78,14 @@ function search(message, notes) {
       const useful = [...found].filter(([word]) => rarity(word) > 0)
       return {
         note,
-        // One word in the title is enough; elsewhere a single word is too weak.
-        isGood: useful.length >= 2 || useful.some(([, field]) => field === 'title'),
+        // A single word is mostly too weak: "Decisions" is a subheading of many notes.
+        isGood:
+          useful.length >= 2 ||
+          useful.some(
+            ([word, field]) =>
+              field === 'title' ||
+              (field === 'heading' && wanted.length === 1 && countOf(word) === 1),
+          ),
         score: useful.reduce((sum, [word, field]) => sum + rarity(word) * WEIGHT[field], 0),
       }
     })
