@@ -68,6 +68,9 @@ After a meaningful piece of work, also rewrite `memory/last-session.md` (at most
 lines: what we did, what was decided, the next step) and add a few lines to today's
 journal. Take the date from the system, never guess it.
 
+When a topic is finished or dropped, remove it from `memory/open-topics.md` and write its
+outcome in one line in today's journal. `memory/open-topics.md` holds unfinished topics only.
+
 Save here, not in Claude Code's own auto memory, so there is one memory only.
 
 ## Writing a note
