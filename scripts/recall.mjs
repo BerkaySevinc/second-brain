@@ -3,9 +3,13 @@
 // JSON on stdin, adds the matching notes to Claude's context and shows their titles to the user.
 // Prints nothing without a good match. Plain word matching: no model call, no index file.
 //
+// A note is given once per session. After a compaction Claude may no longer have it, so a
+// SessionStart hook runs `recall.mjs forget`.
+//
 // 1. Common words (stop-words.mjs) are ignored.
 // 2. A word counts more the fewer notes it appears in, and more in a title than in the text.
 import { readFileSync } from 'node:fs'
+import { sessionState } from './session-state.mjs'
 import { isStopWord } from './stop-words.mjs'
 import { readNotes, toLine } from './wiki.mjs'
 
@@ -83,13 +87,19 @@ function search(message, notes) {
     .map(({ note }) => note)
 }
 
-const { prompt = '' } = JSON.parse(readFileSync(0, 'utf8'))
+const { prompt = '', session_id: session = '' } = JSON.parse(readFileSync(0, 'utf8'))
+const given = sessionState(session, 'recall')
 // Text the app adds around a message, for example on a voice call.
 const message = prompt.replace(/<system-reminder>[\s\S]*?<\/system-reminder>/g, ' ').trim()
 
-if (message && !message.startsWith('/')) {
-  const results = search(message, readNotes())
+if (process.argv[2] === 'forget') {
+  given.clear()
+} else if (message && !message.startsWith('/')) {
+  // Whole lines, so a note whose title or summary changed is given again.
+  const before = new Set(given.read())
+  const results = search(message, readNotes()).filter((note) => !before.has(toLine(note)))
   if (results.length) {
+    if (session) given.write([...before, ...results.map(toLine)])
     console.log(
       JSON.stringify({
         // Shown to the user only. No label to translate: just "wiki" and the note titles.

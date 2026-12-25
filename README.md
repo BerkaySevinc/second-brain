@@ -50,9 +50,9 @@ already be able to push without asking for a password. To turn sync off, remove 
 | `vault/archive/` | Wiki notes no longer needed |
 | `vault/wiki/index.md` | List of the wiki notes, generated |
 | `scripts/build-index.mjs` | Builds that list; run by the hooks in `.claude/settings.json` |
-| `scripts/recall.mjs` | Finds notes related to your message by word matching, without a model call |
+| `scripts/recall.mjs` | Finds notes related to your message by word matching, without a model call; each note once until the conversation is compacted |
 | `scripts/stop-words.mjs` | Turkish and English filler words that search ignores; add your language here |
-| `scripts/wiki.mjs` | Reads the wiki notes for the other scripts |
+| `scripts/wiki.mjs`, `scripts/session-state.mjs` | Shared by the other scripts: reading the notes, small per-session values in the temp folder |
 | `scripts/note-reminder.mjs` | After 8 messages without a new note, asks Claude to check if anything is worth saving |
 | `scripts/sync.mjs` | Pulls and pushes the notes; `visibility.mjs` and `secrets.mjs` hold its two checks |
 | `scripts/compact-notes.mjs` | Carries unsaved notes through compaction; run by the same hooks |
