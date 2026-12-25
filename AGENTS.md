@@ -79,6 +79,8 @@ Save here, not in Claude Code's own auto memory, so there is one memory only.
 - Search before creating. Update the existing note instead of adding a second one.
 - Start a wiki note with a `# Title` line, then a 1-2 sentence summary. A script builds
   `wiki/index.md` from these two after every reply, so make them clear.
+- When you add, remove or change part of a note, check its summary in the same edit and
+  rewrite it if it no longer describes the whole note.
 - End it with `Date:` (last update) and `Source:` (a link, a file name, or "conversation"),
   with these labels in the user's language.
 - Link related notes with `[[note-name]]`, only when they really are related.
