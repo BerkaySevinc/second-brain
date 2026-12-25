@@ -2,8 +2,9 @@
 
 A small, plain-Markdown memory for Claude Code. Claude takes the notes while you talk
 and reads them back in the next session. You only talk; Claude decides what to save and keeps
-it organised. The only code is two small scripts: one keeps the list of
-notes up to date, the other saves loose ends when a long conversation is compacted.
+it organised. The only code is a few small scripts, run
+by hooks: they keep the list of notes up to date, point Claude to notes related to your
+message, and save loose ends when a long conversation is compacted.
 
 This repository is an empty starting point. Make your own copy and it becomes yours: your
 notes are saved, versioned and backed up in your copy.
@@ -30,6 +31,9 @@ which reads `AGENTS.md`, and [Node.js](https://nodejs.org) for the scripts. Ther
 | `vault/archive/` | Wiki notes no longer needed |
 | `vault/wiki/index.md` | List of the wiki notes, generated |
 | `scripts/build-index.mjs` | Builds that list; run by the hooks in `.claude/settings.json` |
+| `scripts/recall.mjs` | Finds notes related to your message by word matching, without a model call |
+| `scripts/stop-words.mjs` | Turkish and English filler words that search ignores; add your language here |
+| `scripts/wiki.mjs` | Reads the wiki notes for the other scripts |
 | `scripts/compact-notes.mjs` | Carries unsaved notes through compaction; run by the same hooks |
 
 You can also open `vault/` in Obsidian.

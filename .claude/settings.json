@@ -56,6 +56,20 @@
           }
         ]
       }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": [
+              "${CLAUDE_PROJECT_DIR}/scripts/recall.mjs"
+            ],
+            "timeout": 10
+          }
+        ]
+      }
     ]
   }
 }

@@ -1,0 +1,107 @@
+// Finds the wiki notes related to the message the user just sent.
+// Run by the UserPromptSubmit hook in .claude/settings.json: Claude Code passes the message as
+// JSON on stdin, adds the matching notes to Claude's context and shows their titles to the user.
+// Prints nothing without a good match. Plain word matching: no model call, no index file.
+//
+// 1. Common words (stop-words.mjs) are ignored.
+// 2. A word counts more the fewer notes it appears in, and more in a title than in the text.
+import { readFileSync } from 'node:fs'
+import { isStopWord } from './stop-words.mjs'
+import { readNotes, toLine } from './wiki.mjs'
+
+const MAX_RESULTS = 3
+const MIN_WORD = 3
+// Words of the same stem: "kahve" and "kahvede", "note" and "notes".
+const MIN_STEM = 4
+const MAX_SUFFIX = 6
+const WEIGHT = { title: 3, summary: 2, text: 1 }
+
+/** Lower case without accents, so "İkinci", "ikinci" and "IKINCI" are the same word. */
+const fold = (text) =>
+  text
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .replace(/ı/g, 'i')
+
+const words = (text) => [
+  ...new Set(
+    fold(text.replace(/(?<=\p{L})['’]\p{L}+/gu, '')) // endings after an apostrophe: hook'ları
+      .match(/[\p{L}\p{N}]+/gu)
+      ?.filter((word) => word.length >= MIN_WORD && !isStopWord(word)),
+  ),
+]
+
+function sameStem(a, b) {
+  if (a === b) return true
+  const [short, long] = a.length <= b.length ? [a, b] : [b, a]
+  return (
+    short.length >= MIN_STEM && long.length - short.length <= MAX_SUFFIX && long.startsWith(short)
+  )
+}
+
+function search(message, notes) {
+  const wanted = words(message)
+  const indexed = notes.map((note) => ({
+    note,
+    title: words(`${note.title} ${note.name}`),
+    summary: words(note.summary),
+    text: words(note.text),
+  }))
+  const matches = indexed.map((entry) => {
+    const found = new Map()
+    for (const word of wanted) {
+      const field = ['title', 'summary', 'text'].find((name) =>
+        entry[name].some((other) => sameStem(word, other)),
+      )
+      if (field) found.set(word, field)
+    }
+    return { note: entry.note, found }
+  })
+  const rarity = (word) => {
+    const count = matches.filter(({ found }) => found.has(word)).length
+    // A word in more than half of the notes says nothing, once there are enough to tell.
+    if (notes.length >= 6 && count > notes.length / 2) return 0
+    return Math.log(1 + notes.length / count)
+  }
+  const ranked = matches
+    .map(({ note, found }) => {
+      const useful = [...found].filter(([word]) => rarity(word) > 0)
+      return {
+        note,
+        // One word in the title is enough; elsewhere a single word is too weak.
+        isGood: useful.length >= 2 || useful.some(([, field]) => field === 'title'),
+        score: useful.reduce((sum, [word, field]) => sum + rarity(word) * WEIGHT[field], 0),
+      }
+    })
+    .filter(({ isGood }) => isGood)
+    .sort((a, b) => b.score - a.score)
+  // Drop notes far behind the best one.
+  return ranked
+    .filter(({ score }) => score >= ranked[0].score / 2)
+    .slice(0, MAX_RESULTS)
+    .map(({ note }) => note)
+}
+
+const { prompt = '' } = JSON.parse(readFileSync(0, 'utf8'))
+// Text the app adds around a message, for example on a voice call.
+const message = prompt.replace(/<system-reminder>[\s\S]*?<\/system-reminder>/g, ' ').trim()
+
+if (message && !message.startsWith('/')) {
+  const results = search(message, readNotes())
+  if (results.length) {
+    console.log(
+      JSON.stringify({
+        // Shown to the user only. No label to translate: just "wiki" and the note titles.
+        systemMessage: `wiki: ${results.map(({ title }) => title).join(', ')}`,
+        hookSpecificOutput: {
+          hookEventName: 'UserPromptSubmit',
+          additionalContext:
+            'Notes in vault/wiki/ that may relate to this message, found by matching words. ' +
+            'Open one only if it helps; ignore them otherwise.\n' +
+            results.map(toLine).join('\n'),
+        },
+      }),
+    )
+  }
+}
