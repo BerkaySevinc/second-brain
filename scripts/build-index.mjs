@@ -18,3 +18,5 @@ try {
   // first run: there is no index yet
 }
 if (current.replace(/\r\n/g, '\n') !== index) writeFileSync(indexFile, index)
+
+await import('./build-page.mjs') // the same notes, for page/index.html

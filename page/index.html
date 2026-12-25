@@ -1,0 +1,715 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Second brain</title>
+<!-- A read-only view of the notes. No server and no network: open this file from disk.
+     The notes come from notes-data.js, written by scripts/build-page.mjs after every reply. -->
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #08090c;
+  --side: #0e1014;
+  --ink: #f1f3f6;
+  --soft: #9aa1ad;
+  --line: #22262e;
+  --raise: #181b21;
+  --accent: #ff8a6b;
+  --second: #7fa6ff;
+}
+* { box-sizing: border-box; min-width: 0 }
+[hidden] { display: none !important }
+html, body { height: 100% }
+html { scrollbar-color: #343a45 transparent; background: var(--bg) }
+body {
+  margin: 0; display: grid; grid-template-columns: 290px minmax(0, 1fr);
+  background: var(--bg); color: var(--ink);
+  font: 16px/1.65 "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+}
+a { color: var(--accent); text-decoration-thickness: 1px; text-underline-offset: 4px }
+:focus-visible { outline: 2px solid var(--second); outline-offset: 3px; border-radius: 6px }
+h1, h2, h3, h4 { line-height: 1.15; text-wrap: balance; font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif }
+
+/* Side: search and list */
+aside { height: 100vh; position: sticky; top: 0; display: flex; flex-direction: column; background: var(--side) }
+.top { padding: 24px 20px 12px; display: grid; gap: 18px }
+.home { color: inherit; text-decoration: none; font-size: 19px; font-weight: 650 }
+input {
+  width: 100%; height: 44px; padding: 0 14px; font: inherit; color: inherit;
+  background: var(--raise); border: 1px solid transparent; border-radius: 12px;
+}
+input::placeholder { color: var(--soft) }
+nav { overflow-y: auto; padding: 0 10px 24px; flex: 1; scrollbar-width: thin }
+nav h2 { font-size: 14px; font-weight: 600; color: var(--soft); margin: 18px 10px 6px }
+nav a { display: block; padding: 8px 10px; border-radius: 10px; color: #d3d7de; text-decoration: none; line-height: 1.35 }
+nav a:hover { background: var(--raise); color: var(--ink) }
+nav a[aria-current] { background: var(--ink); color: var(--bg); font-weight: 600 }
+nav svg, .where svg { width: 1.15em; height: 1.15em; margin-right: 8px; vertical-align: -.2em; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round }
+nav small { display: block; font-size: 13px; color: var(--soft); overflow-wrap: anywhere }
+nav a[aria-current] small { color: #4b515c }
+nav mark { background: none; color: var(--accent); font-weight: 600 }
+nav p { padding: 0 10px; color: var(--soft) }
+#all { display: none }
+
+/* The brain */
+/* It fills the place it is put in: the start page's .hero, or .beside next to a note. */
+.brain { position: absolute; inset: 0; overflow: hidden; touch-action: pan-y; cursor: grab; user-select: none; -webkit-user-select: none }
+.brain:active { cursor: grabbing }
+.brain canvas { position: absolute; inset: 0; width: 100%; height: 100% }
+.hero { position: relative; height: clamp(460px, 74vh, 900px) }
+.hero h1 { position: absolute; z-index: 2; left: 40px; top: 32px; margin: 0; font-size: clamp(34px, 4.6vw, 60px); font-weight: 650; letter-spacing: -.02em; pointer-events: none }
+.hero > p { position: absolute; z-index: 2; left: 40px; bottom: 24px; margin: 0; max-width: 44ch; color: var(--soft); pointer-events: none }
+.zoom { position: absolute; right: 28px; bottom: 24px; display: flex; gap: 8px; z-index: 2 }
+.zoom button, #all { min-width: 44px; height: 44px; font: inherit; font-size: 20px; border: 0; border-radius: 12px; background: var(--raise); color: var(--ink); cursor: pointer }
+.zoom button:hover, #all:hover { background: #262b34 }
+.node { position: absolute; left: 0; top: 0; color: var(--ink); text-decoration: none; will-change: transform; transition: opacity .25s }
+.node i { position: absolute; width: var(--d); height: var(--d); left: calc(var(--d) / -2); top: calc(var(--d) / -2); border-radius: 50%; background: #fff; box-shadow: 0 0 0 5px #ffffff26, 0 0 26px 7px #ffffff59 }
+.node::before { content: ''; position: absolute; inset: -20px auto auto -20px; width: 40px; height: 40px; border-radius: 50% } /* easier to hit */
+.node b { position: absolute; top: calc(var(--d) / 2 + 7px); transform: translateX(-50%); white-space: nowrap; font-size: 14px; line-height: 1.3; font-weight: 600; padding: 2px 9px; border-radius: 20px; background: #08090cd9; transition: opacity .25s }
+.node.quiet b { opacity: 0 }
+.node.back { pointer-events: none }
+.node.missing i { background: var(--bg); border: 1.5px dashed #fff; box-shadow: none }
+.node.missing b { font-weight: 400; color: var(--soft) }
+.node.here i { background: var(--accent); box-shadow: 0 0 0 6px #ff8a6b40, 0 0 34px 10px #ff8a6b80 }
+.node.near b, .node:hover b, .node:focus-visible b { opacity: 1 }
+.node:hover { z-index: 1 }
+
+/* Text */
+.columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 32px 64px; padding: 36px 40px 64px; max-width: 1280px }
+.columns .text h2 { font-size: 26px; font-weight: 650; margin: 0 0 14px }
+.page { display: grid; grid-template-columns: minmax(0, 760px) minmax(0, 1fr) }
+.beside { height: 100vh; position: sticky; top: 0 }
+.beside .zoom { display: none }
+article { padding: 48px 40px 88px }
+.where { color: var(--soft); margin: 0 0 12px }
+.where a { display: inline-block; padding: 8px 0; color: var(--ink); text-decoration: none }
+.where a:hover { color: var(--accent) }
+.text { overflow-wrap: break-word }
+.text h1 { font-size: clamp(34px, 4.4vw, 52px); font-weight: 650; letter-spacing: -.02em; margin: 0 0 24px }
+.text h2 { font-size: 25px; font-weight: 650; margin: 40px 0 10px }
+.text h3, .text h4 { font-size: 18px; margin: 28px 0 6px }
+.text p, .text ul, .text ol { margin: 0 0 16px }
+.text ul, .text ol { padding-left: 20px }
+.text li { margin-bottom: 8px; padding-left: 4px }
+.text li::marker { color: var(--accent) }
+.text li > ul, .text li > ol { margin: 8px 0 0 }
+.text blockquote { margin: 0 0 16px; padding: 12px 18px; border-radius: 12px; background: var(--side); color: #c9ced7 }
+.text blockquote > :last-child { margin: 0 }
+.text code { background: var(--raise); border-radius: 6px; padding: 2px 6px; font: .88em/1.5 "Cascadia Code", Consolas, ui-monospace, monospace; overflow-wrap: anywhere }
+.text pre { background: var(--side); border-radius: 12px; padding: 16px 18px; overflow-x: auto; margin: 0 0 16px }
+.text pre code { background: none; padding: 0; overflow-wrap: normal }
+.text .scroll { overflow-x: auto; margin: 0 0 16px }
+.text table { border-collapse: collapse }
+.text th, .text td { text-align: left; vertical-align: top; padding: 10px 22px 10px 0; border-bottom: 1px solid var(--line) }
+.text th { color: var(--soft); font-weight: 600 }
+.text hr { border: 0; border-top: 1px solid var(--line); margin: 32px 0 }
+.text .gone { color: var(--soft); text-decoration: underline dashed; text-underline-offset: 4px; cursor: help }
+.back-links { border-top: 1px solid var(--line); margin-top: 48px; padding-top: 24px }
+.back-links h2 { font-size: 18px; margin: 0 0 12px }
+.back-links a { display: inline-block; margin: 0 8px 8px 0; padding: 7px 14px; border-radius: 20px; background: var(--raise); color: var(--ink); text-decoration: none }
+.back-links a:hover { background: #262b34 }
+.empty { color: var(--soft) }
+
+@media (max-width: 1240px) { .page { display: block } .beside { display: none } }
+@media (max-width: 760px) {
+  body { display: block }
+  aside { height: auto; position: static }
+  .top { padding: 14px 16px; gap: 12px; grid-template-columns: 1fr auto; align-items: center }
+  .top input { grid-column: 1 / -1 }
+  #all { display: block; font-size: 15px; padding: 0 14px }
+  aside:not(.open) nav { display: none }
+  .hero { height: 64vh; min-height: 400px }
+  .hero h1 { left: 16px; top: 20px }
+  .hero > p { left: 16px; right: 130px; bottom: 16px }
+  .zoom { right: 16px; bottom: 16px }
+  .columns, article { padding: 28px 16px 48px }
+}
+@media (prefers-reduced-motion: reduce) { .node, .node b { transition: none } }
+</style>
+</head>
+<body>
+<aside>
+  <div class="top">
+    <a class="home" href="#" data-t="title"></a>
+    <button id="all" type="button" aria-expanded="false" data-t="all"></button>
+    <input id="search" type="search" autocomplete="off">
+  </div>
+  <nav id="list"></nav>
+</aside>
+<main id="main"></main>
+
+<script>
+{
+// ---- Words of the page itself, in the browser's language --------------------------------
+const WORDS = {
+  en: {
+    title: 'Second brain', home: 'Home', search: 'Search the notes', all: 'All notes', none: 'Nothing found.',
+    wiki: 'Notes', memory: 'Memory', journal: 'Journal', archive: 'Archive',
+    'last-session': 'Where we left off', 'open-topics': 'Open topics', profile: 'Profile',
+    count: (n) => (n === 1 ? '1 note' : `${n} notes`),
+    mapHelp: 'Pick a note to open it, drag to turn. Lines are the links between notes.',
+    mapEmpty: 'No notes yet. Talk to Claude in this folder and they will appear here.',
+    noData: 'The notes are not loaded yet. Open this folder in Claude Code once, then come back.',
+    nothing: 'Nothing here yet.', backlinks: 'Linked from', missing: 'There is no such note yet',
+    zoomIn: 'Zoom in', zoomOut: 'Zoom out',
+  },
+  tr: {
+    title: 'İkinci beyin', home: 'Ana sayfa', search: 'Notlarda ara', all: 'Tüm notlar', none: 'Bir şey bulunamadı.',
+    wiki: 'Notlar', memory: 'Hafıza', journal: 'Günlük', archive: 'Arşiv',
+    'last-session': 'Nerede kaldık', 'open-topics': 'Açık konular', profile: 'Profil',
+    count: (n) => `${n} not`,
+    mapHelp: 'Açmak için bir not seç, çevirmek için sürükle. Çizgiler notlar arasındaki bağlantılar.',
+    mapEmpty: 'Henüz not yok. Bu klasörde Claude ile konuştukça burada belirecekler.',
+    noData: 'Notlar henüz yüklenmedi. Bu klasörü Claude Code ile bir kez aç, sonra buraya dön.',
+    nothing: 'Henüz bir şey yok.', backlinks: 'Buna bağlanan notlar', missing: 'Böyle bir not henüz yok',
+    zoomIn: 'Yakınlaş', zoomOut: 'Uzaklaş',
+  },
+}
+const lang = navigator.language.slice(0, 2) === 'tr' ? 'tr' : 'en'
+const t = WORDS[lang]
+const $ = (selector) => document.querySelector(selector)
+const escape = (text) => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
+/** Same length as the text, so a position found here is valid there too. */
+const fold = (text) =>
+  Array.from(text, (c) => (c.normalize('NFD')[0].toLowerCase()[0] ?? c).replace('ı', 'i').padEnd(c.length)).join('')
+
+document.documentElement.lang = lang
+document.title = t.title
+document.querySelectorAll('[data-t]').forEach((el) => (el.textContent = t[el.dataset.t]))
+$('#search').placeholder = t.search
+$('#search').setAttribute('aria-label', t.search)
+
+// ---- Notes ------------------------------------------------------------------------------
+let notes = [] // { id, folder, name, title, text, folded, links }
+let byId = new Map()
+let loaded = ''
+
+/** [[note]], [[note|shown text]] and [[note#heading]] */
+const LINK = /\[\[([^\[\]|#\n]+)(?:#[^\[\]|\n]*)?(?:\|([^\[\]\n]+))?\]\]/g
+const cleanName = (name) => name.trim().replace(/^.*\//, '').replace(/\.md$/, '').toLowerCase()
+let byName = new Map()
+const find = (name) => byName.get(cleanName(name))
+const href = (note) => `#${encodeURIComponent(note.id)}`
+
+function prepare(raw) {
+  notes = raw.map(({ folder, name, text }) => {
+    const body = text.replace(/^---\n[\s\S]*?\n---(\n|$)/, '')
+    let title = t[folder === 'memory' ? name : ''] ?? body.match(/^# +(.+)$/m)?.[1].trim() ?? name
+    if (folder === 'journal' && /^\d{4}-\d\d-\d\d$/.test(name))
+      title = new Date(`${name}T12:00`).toLocaleDateString(lang, { dateStyle: 'long' })
+    const prose = body.replace(/^ *```[\s\S]*?^ *```/gm, '').replace(/`[^`\n]*`/g, '')
+    const links = new Set(Array.from(prose.matchAll(LINK), (m) => cleanName(m[1])))
+    return { id: `${folder}/${name}`, folder, name, title, text: body, links }
+  })
+  for (const note of notes) note.folded = fold(`${note.title}\n${note.text}`)
+  byId = new Map(notes.map((note) => [note.id, note]))
+  byName = new Map([...notes].reverse().map((note) => [note.name.toLowerCase(), note])) // wiki wins
+}
+
+// ---- Markdown: only what the notes use. Everything is escaped first. ----------------------
+function inline(text) {
+  const kept = []
+  const keep = (html) => `\u0000${kept.push(html) - 1}\u0000`
+  const link = (url, label) => keep(`<a href="${url}" target="_blank" rel="noopener noreferrer">${label}</a>`)
+  return escape(text.replaceAll('\u0000', ''))
+    .replace(/`([^`]+)`/g, (_, code) => keep(`<code>${code}</code>`))
+    .replace(LINK, (_, name, label) => {
+      const note = find(name)
+      const shown = label ?? note?.title
+      return keep(note
+        ? `<a href="${href(note)}">${label ?? escape(shown)}</a>`
+        : `<span class="gone" title="${t.missing}">${label ?? name}</span>`)
+    })
+    .replace(/\[([^\[\]]+)\]\((https?:\/\/[^\s()]+)\)/g, (_, label, url) => link(url, label))
+    .replace(/https?:\/\/[^\s<>()\u0000]*[^\s<>()\u0000.,;:!?&#]/g, (url) => link(url, url))
+    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+    .replace(/(^|[^\w*])\*([^\s*](?:[^*]*[^\s*])?)\*(?![\w*])/g, '$1<em>$2</em>')
+    .replace(/~~(.+?)~~/g, '<s>$1</s>')
+    .replace(/\u0000(\d+)\u0000/g, (_, i) => kept[i])
+    .replace(/\u0000(\d+)\u0000/g, (_, i) => kept[i]) // code inside a link label
+}
+
+const ITEM = /^(\s*)(?:[-*+]|(\d+)[.)])\s+(.*)$/
+const cells = (row) => row.trim().replace(/^\||\|$/g, '').split(/(?<!\\)\|/).map((c) => inline(c.trim().replaceAll('\\|', '|')))
+
+function list(lines) {
+  const [, indent, number] = lines[0].match(ITEM)
+  const items = []
+  for (const line of lines) {
+    const item = line.match(ITEM)
+    if (item && item[1].length <= indent.length) items.push({ text: [item[3]], inner: [] })
+    else if (item || items.at(-1).inner.length) items.at(-1).inner.push(line)
+    else items.at(-1).text.push(line.trim())
+  }
+  const html = items.map(({ text, inner }) => {
+    const words = text.join(' ').replace(/^\[( |x)\] /i, (_, done) => (done === ' ' ? '☐ ' : '☑ '))
+    return `<li>${inline(words)}${inner.length ? list(inner) : ''}</li>`
+  }).join('')
+  return number ? `<ol start="${number}">${html}</ol>` : `<ul>${html}</ul>`
+}
+
+function markdown(text) {
+  const lines = text.replace(/<!--[\s\S]*?-->/g, '').split('\n')
+  const out = []
+  const take = (test) => {
+    const taken = []
+    while (lines.length && test(lines[0])) taken.push(lines.shift())
+    return taken
+  }
+  const special = /^\s*(?:#{1,6} |```|>|[-*+] |\d+[.)] |\|)|^\s*(?:-{3,}|\*{3,})\s*$/
+  while (lines.length) {
+    const line = lines[0]
+    if (!line.trim()) lines.shift()
+    else if (/^\s*```/.test(line)) {
+      lines.shift()
+      out.push(`<pre><code>${escape(take((l) => !/^\s*```/.test(l)).join('\n'))}</code></pre>`)
+      lines.shift()
+    } else if (/^\s*(?:-{3,}|\*{3,})\s*$/.test(line)) {
+      lines.shift()
+      out.push('<hr>')
+    } else if (/^#{1,6} /.test(line)) {
+      const [, marks, words] = lines.shift().match(/^(#+) +(.*)$/) ?? [, '#', '']
+      const level = Math.min(marks.length, 4)
+      out.push(`<h${level}>${inline(words)}</h${level}>`)
+    } else if (/^\s*>/.test(line)) {
+      out.push(`<blockquote>${markdown(take((l) => /^\s*>/.test(l)).map((l) => l.replace(/^\s*> ?/, '')).join('\n'))}</blockquote>`)
+    } else if (ITEM.test(line)) {
+      out.push(list(take((l) => ITEM.test(l) || (/^\s+\S/.test(l)))))
+    } else if (/^\s*\|/.test(line) && /^\s*\|?[\s:|-]+$/.test(lines[1] ?? '')) {
+      const [head, , ...rows] = take((l) => /^\s*\|/.test(l))
+      const row = (tag) => (r) => `<tr>${cells(r).map((c) => `<${tag}>${c}</${tag}>`).join('')}</tr>`
+      out.push(`<div class="scroll"><table>${row('th')(head)}${rows.map(row('td')).join('')}</table></div>`)
+    } else {
+      out.push(`<p>${[lines.shift(), ...take((l) => l.trim() && !special.test(l))].map(inline).join('<br>')}</p>`)
+    }
+  }
+  return out.join('')
+}
+const withoutTitle = (note) => note.text.replace(/^\s*# .*\n?/, '')
+
+// ---- List and search ----------------------------------------------------------------------
+const HOUSE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.5 12 4.5l8 7V20h-5.5v-5h-5v5H4z"/></svg>'
+
+function drawList() {
+  const words = fold($('#search').value).split(/\s+/).filter(Boolean)
+  const open = current()?.id
+  const link = (note, small = '') =>
+    `<a href="${href(note)}"${note.id === open ? ' aria-current="page"' : ''}>${escape(note.title)}${small}</a>`
+  if (words.length) {
+    const found = notes
+      .filter((note) => words.every((word) => note.folded.includes(word)))
+      .map((note) => ({ note, inTitle: words.filter((word) => fold(note.title).includes(word)).length }))
+      .sort((a, b) => b.inTitle - a.inTitle)
+    $('#list').innerHTML = found.length
+      ? found.map(({ note }) => link(note, `<small>${snippet(note, words[0])}</small>`)).join('')
+      : `<p>${t.none}</p>`
+    return
+  }
+  const home = `<a class="start" href="#"${open ? '' : ' aria-current="page"'}>${HOUSE}${t.home}</a>`
+  $('#list').innerHTML = home + ['wiki', 'memory', 'journal', 'archive'].map((folder) => {
+    const group = notes.filter((note) => note.folder === folder)
+    if (folder === 'journal') group.reverse()
+    else if (folder !== 'memory') group.sort((a, b) => a.title.localeCompare(b.title, lang))
+    return group.length ? `<h2>${t[folder]}</h2>${group.map((note) => link(note)).join('')}` : ''
+  }).join('')
+}
+
+function snippet(note, word) {
+  const text = withoutTitle(note)
+  const at = fold(text).indexOf(word)
+  if (at < 0) return ''
+  const from = Math.max(0, at - 30)
+  const part = (a, b) => escape(text.slice(a, b).replace(/\s+/g, ' '))
+  return `${from ? '…' : ''}${part(from, at)}<mark>${part(at, at + word.length)}</mark>${part(at + word.length, at + 60)}…`
+}
+
+// ---- The brain: a turning cloud of points in 3D, with the notes on its surface ----------------
+// Model space: x runs from the forehead (-1) to the back (+1), y up, z towards the viewer.
+
+/** A point on the surface for a direction, and how deep it lies in a fold (0) or on a ridge (1). */
+function surface(x, y, z, smooth = false) {
+  const wave = 7.5 * x + 6 * y + 4 * z + 2.6 * Math.sin(4.3 * x - 3.1 * y + 1) +
+    2.4 * Math.sin(5.1 * y + 3.7 * z) + 1.7 * Math.sin(6.7 * z - 4.9 * x)
+  let ridge = Math.min(1, Math.abs(Math.sin(wave)) * 1.25)
+  // The two deep furrows: between the halves, and the one above the temporal lobe.
+  const middle = y > -0.2 ? Math.exp(-((z / 0.07) ** 2)) : 0
+  const along = x > -0.72 && x < 0.38 ? 1 : 0
+  const side = along * Math.exp(-(((y + 0.1 - 0.42 * x) / 0.05) ** 2)) * Math.min(1, Math.abs(z) * 1.6)
+  ridge *= 1 - Math.max(middle, side)
+  const r = smooth ? 1 : 0.95 + 0.05 * ridge - 0.12 * middle - 0.05 * side
+  const temporal = Math.exp(-((x + 0.18) ** 2 / 0.14 + (y + 0.6) ** 2 / 0.12))
+  return [
+    x * r,
+    y * r * (y < 0 ? 0.5 : 0.8) - 0.1 * x * x - 0.17 * temporal + 0.06,
+    z * r * (0.74 + 0.1 * temporal), ridge,
+  ]
+}
+
+const COLOURS = ['#ff9466', '#ff7a6e', '#ff6685', '#f264ab', '#c574dd', '#8f86fb', '#6c9cff', '#54b8f5', '#4ed2d6', '#56e3b4']
+
+const cloud = (() => {
+  const points = [] // x, y, z, normal x, y, z, brightness, colour, below the brain
+  const add = (p, n, light, below = false) => {
+    const at = (p[0] * 0.85 + p[1] * -0.35 + 1) / 2
+    points.push([...p, ...n, light, Math.max(0, Math.min(COLOURS.length - 1, Math.floor(at * COLOURS.length))), below])
+  }
+  const sphere = (count, visit) => {
+    for (let i = 0; i < count; i++) {
+      const y = 1 - 2 * (i + 0.5) / count, r = Math.sqrt(1 - y * y), a = i * 2.399963
+      // A little disorder, the same every time, hides the regular pattern.
+      const jitter = (k) => (Math.sin(i * k) * 43758.5453 % 1) * 1.6 / Math.sqrt(count)
+      const v = [r * Math.cos(a) + jitter(12.9898), y + jitter(78.233), r * Math.sin(a) + jitter(37.719)]
+      const d = Math.hypot(...v)
+      visit(v[0] / d, v[1] / d, v[2] / d)
+    }
+  }
+  sphere(26000, (x, y, z) => {
+    const [px, py, pz, ridge] = surface(x, y, z)
+    if (ridge > 0.42) add([px, py, pz], [x, y, z], 0.12 + 0.88 * ((ridge - 0.42) / 0.58) ** 1.5)
+  })
+  sphere(3200, (x, y, z) => { // cerebellum, with its fine level folds
+    const fold = Math.abs(Math.sin(y * 17 + x * 2))
+    if (fold > 0.3) add([0.56 + x * 0.33, -0.47 + y * 0.21, z * 0.46], [x, y, z], 0.2 + 0.6 * fold, true)
+  })
+  for (let i = 0; i < 700; i++) { // brain stem
+    const down = i / 700, a = i * 2.399963, r = 0.12 - 0.035 * down
+    add([0.24 + 0.12 * down + r * Math.cos(a), -0.4 - 0.42 * down, r * Math.sin(a)], [Math.cos(a), 0, Math.sin(a)], 0.55 * (1 - down), true)
+  }
+  return points.sort((a, b) => a[7] - b[7])
+})()
+
+/** Wiki notes, plus the notes they mention that do not exist yet. */
+function graph() {
+  const nodes = notes.filter((note) => note.folder === 'wiki').map((note) => ({ note, key: note.name.toLowerCase(), title: note.title }))
+  const index = new Map(nodes.map((node) => [node.key, node]))
+  const edges = new Map()
+  for (const from of [...nodes]) for (const key of from.note.links) {
+    if (key === from.key) continue
+    if (!index.has(key)) {
+      if (find(key)) continue // a journal page, a memory file or an archived note
+      index.set(key, { key, title: key })
+      nodes.push(index.get(key))
+    }
+    edges.set([from.key, key].sort().join('\n'), [from, index.get(key)])
+  }
+  for (const node of nodes) node.near = new Set([node])
+  for (const [a, b] of edges.values()) { a.near.add(b); b.near.add(a) }
+  return { nodes, edges: [...edges.values()] }
+}
+
+/** Spreads the notes evenly all round the brain, linked ones closer together. Sets node.dir. */
+function arrange(nodes, edges) {
+  const count = nodes.length, space = Math.sqrt(10 / count) // the usual distance to a neighbour
+  const settle = (v) => { // back onto the ball, and away from its underside
+    const d = Math.hypot(...v) || 1
+    const y = Math.max(-0.42, Math.min(0.9, v[1] / d)), flat = Math.hypot(v[0], v[2]) || 1
+    const r = Math.sqrt(1 - y * y) / flat
+    return [v[0] * r, y, v[2] * r]
+  }
+  nodes.forEach((node, i) => {
+    node.dir = settle([Math.sin(i * 2.4), 0.24 + 0.6 * (1 - 2 * (i + 0.5) / count), Math.cos(i * 2.4)])
+  })
+  const steps = Math.max(30, Math.min(300, Math.round(6e6 / (count ** 2 + 1))))
+  for (let step = 0; step < steps; step++) {
+    const most = space * (0.3 * (1 - step / steps) + 0.01)
+    for (const node of nodes) node.move = [0, 0, 0]
+    const apply = (a, b, strength) => {
+      for (let k = 0; k < 3; k++) {
+        const part = (a.dir[k] - b.dir[k]) * strength
+        a.move[k] += part
+        b.move[k] -= part
+      }
+    }
+    const distance = (a, b) => Math.hypot(a.dir[0] - b.dir[0], a.dir[1] - b.dir[1], a.dir[2] - b.dir[2]) + 0.001
+    for (let i = 0; i < count; i++) for (let j = i + 1; j < count; j++)
+      apply(nodes[i], nodes[j], space ** 3 / distance(nodes[i], nodes[j]) ** 3)
+    for (const [a, b] of edges) apply(a, b, -0.35 * Math.max(0, 1 - 0.8 * space / distance(a, b)))
+    for (const node of nodes) {
+      const d = Math.hypot(...node.move) || 1, part = Math.min(d * 0.2, most) / d
+      node.dir = settle(node.dir.map((v, k) => v + node.move[k] * part))
+    }
+  }
+}
+
+/** One brain per set of notes. It moves from page to page, so it keeps turning where it was. */
+let brain
+function createBrain() {
+  const box = document.createElement('div')
+  box.className = 'brain'
+  box.innerHTML = `<div class="zoom"><button type="button" value="0.77" aria-label="${t.zoomOut}">−</button><button type="button" value="1.3" aria-label="${t.zoomIn}">+</button></div>`
+  const canvas = document.createElement('canvas')
+  const ctx = canvas.getContext('2d')
+  const { nodes, edges } = graph()
+  if (nodes.length) arrange(nodes, edges)
+  const lifted = (dir) => surface(...dir, true).slice(0, 3).map((v) => v * 1.03)
+  for (const node of nodes) {
+    node.at = lifted(node.dir)
+  }
+  const paths = edges.map(([a, b], i) => ({
+    a, b, start: (i * 0.37) % 1,
+    points: Array.from({ length: 15 }, (_, k) => {
+      const v = a.dir.map((from, axis) => from + (b.dir[axis] - from) * k / 14), d = Math.hypot(...v) || 1
+      const lift = 1 + 0.05 * Math.sin(Math.PI * k / 14)
+      return lifted(v.map((n) => n / d)).map((n) => n * lift)
+    }),
+  }))
+
+  box.prepend(canvas)
+  for (const node of nodes) {
+    const el = document.createElement(node.note ? 'a' : 'span')
+    el.className = `node${node.note ? '' : ' missing'}`
+    if (node.note) el.href = href(node.note)
+    else el.title = t.missing
+    el.draggable = false
+    const name = document.createElement('b')
+    name.textContent = node.title.length > 28 ? `${node.title.slice(0, 27)}…` : node.title
+    el.append(document.createElement('i'), name)
+    // Moving the mouse picks a note; a note that passes under a resting mouse does not.
+    el.onpointermove = el.onfocus = () => { picked = node; wake() }
+    el.onpointerleave = el.onblur = () => { picked = null; wake() }
+    node.el = el
+    box.append(el)
+  }
+
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const { turn: startTurn, tilt: startTilt, zoom: startZoom } = brain?.view() ?? { turn: -0.3, tilt: 0.2, zoom: 1 }
+  let here = null, picked = null, zoom = startZoom, turn = startTurn, tilt = startTilt, speed = 1
+  let width = 0, height = 0, dpr = 1, frame = 0, last = 0, seen = false, drag = null, dragged = false, clock = 0
+
+  const resize = () => {
+    ({ clientWidth: width, clientHeight: height } = box)
+    dpr = Math.min(2, devicePixelRatio || 1)
+    canvas.width = width * dpr
+    canvas.height = height * dpr
+    if (width) paint() // at once: setting the size has cleared the picture
+    wake()
+  }
+
+  function paint() {
+    const [cy, sy, cp, sp] = [Math.cos(turn), Math.sin(turn), Math.cos(tilt), Math.sin(tilt)]
+    const size = Math.min(width * 0.45, height * 0.51) * zoom
+    const midX = width * 0.5, midY = height * 0.49
+    const rotate = (x, y, z) => {
+      const rx = x * cy + z * sy, rz = z * cy - x * sy
+      return [rx, y * cp - rz * sp, y * sp + rz * cp]
+    }
+    const project = (p) => {
+      const [x, y, z] = rotate(...p), near = 3.4 / (3.4 - z)
+      return [midX + x * size * near, midY - y * size * near, z]
+    }
+
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+    ctx.clearRect(0, 0, width, height)
+    const glow = ctx.createRadialGradient(midX, midY, 0, midX, midY, size * 1.35)
+    glow.addColorStop(0, '#1b2136')
+    glow.addColorStop(1, '#08090c00')
+    ctx.fillStyle = glow
+    ctx.fillRect(0, 0, width, height)
+
+    const focus = picked ?? nodes.find((node) => node.note && node.note === here)
+    const dot = Math.max(1.2, size / 215)
+    let colour = -1
+    // The brain hides what is behind it: does the line from a point to the viewer meet it?
+    const [vx, vy, vz] = [-sy * cp / 0.93, sp / 0.55, cy * cp / 0.68], vv = vx * vx + vy * vy + vz * vz
+    const hidden = (x, y, z) => {
+      const px = x / 0.93, py = (y - 0.1) / 0.55, pz = z / 0.68
+      const pv = px * vx + py * vy + pz * vz, rest = pv * pv - vv * (px * px + py * py + pz * pz - 1)
+      return rest > 0 && Math.sqrt(rest) > pv
+    }
+    for (const [x, y, z, nx, ny, nz, light, c, below] of cloud) {
+      const rnz = ny * sp + (nz * cy - nx * sy) * cp
+      if (rnz < -0.12 || (below && hidden(x, y, z))) continue // the far side
+      const rx = x * cy + z * sy, rz = z * cy - x * sy
+      const depth = y * sp + rz * cp, near = 3.4 / (3.4 - depth)
+      const edge = 1 - Math.max(0, rnz)
+      if (c !== colour) ctx.fillStyle = COLOURS[colour = c]
+      ctx.globalAlpha = Math.min(1, light * (0.62 + 0.25 * Math.max(0, rnz) + 0.5 * edge ** 4)) * (focus ? 0.6 : 1)
+      const s = dot * near * (0.6 + 0.55 * light)
+      ctx.fillRect(midX + rx * size * near, midY - (y * cp - rz * sp) * size * near, s, s)
+    }
+
+    ctx.strokeStyle = ctx.fillStyle = '#fff'
+    for (const { a, b, points, start } of paths) {
+      const on = focus && (a === focus || b === focus)
+      const line = points.map(project)
+      const facing = Math.max(0, Math.min(1, line[7][2] * 3 + 0.4))
+      ctx.globalAlpha = facing * (focus ? (on ? 0.95 : 0.12) : 0.5)
+      ctx.lineWidth = on ? 2.2 : 1.4
+      ctx.beginPath()
+      line.forEach(([x, y], k) => (k ? ctx.lineTo(x, y) : ctx.moveTo(x, y)))
+      ctx.stroke()
+      if (calm || (focus && !on)) continue
+      const along = ((clock * 0.16 + start) % 1) * 14, k = Math.floor(along), f = along - k // a signal
+      const [p, q] = [line[k], line[Math.min(14, k + 1)]]
+      ctx.globalAlpha = facing
+      ctx.beginPath()
+      ctx.arc(p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f, 2.8, 0, 7)
+      ctx.fill()
+    }
+    ctx.globalAlpha = 1
+    placeNodes(project, focus)
+  }
+
+  /** Names that would cover another name are hidden; the best linked notes come first. */
+  function placeNodes(project, focus) {
+    const taken = []
+    const room = Math.sqrt(width * height / (nodes.length || 1))
+    const small = Math.max(0.45, Math.min(1, room / 130))
+    const order = [...nodes].sort((a, b) => (b === focus) - (a === focus) || b.near.size - a.near.size)
+    for (const node of order) {
+      const [x, y, z] = project(node.at), { el } = node
+      const d = Math.min(24, 11 + 1.8 * (node.near.size - 1)) * small
+      const half = Math.min(28, node.title.length) * 4.3 + 12
+      const rect = [x - half, y - d / 2 - 2, x + half, y + d / 2 + 34]
+      const back = z < 0.02
+      const free = !back && (!focus || focus.near.has(node)) && rect[0] > 0 && rect[2] < width && !taken.some((r) => rect[0] < r[2] && rect[2] > r[0] && rect[1] < r[3] && rect[3] > r[1])
+      if (free) taken.push(rect)
+      el.style.setProperty('--d', `${d}px`)
+      el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`
+      el.style.opacity = back ? 0.12 : focus && !focus.near.has(node) ? 0.3 : 1
+      el.classList.toggle('back', back)
+      el.classList.toggle('quiet', !free)
+      el.classList.toggle('near', picked !== null && picked.near.has(node))
+    }
+  }
+
+  function tick(now) {
+    frame = 0
+    if (now - last >= 12) { // every picture of a 60 Hz screen, every other one of a faster screen
+      const passed = Math.min(100, now - last) / 1000
+      last = now
+      clock += passed
+      speed += ((picked ? 0.2 : 1) - speed) * Math.min(1, passed * 5) // slower near a note, never still
+      if (!calm && !drag) turn += passed * 0.09 * speed
+      if (width) paint()
+      if (calm) return
+    }
+    wake()
+  }
+  function wake() { if (!frame && seen) frame = requestAnimationFrame(tick) }
+
+  box.onpointerdown = (e) => {
+    dragged = false
+    if (!e.target.closest('button')) drag = { x: e.clientX, y: e.clientY, turn, tilt }
+  }
+  const move = (e) => {
+    if (!drag) return
+    const x = e.clientX - drag.x, y = e.clientY - drag.y
+    if (!dragged && Math.hypot(x, y) < 5) return
+    dragged = true
+    turn = drag.turn + x / 220
+    tilt = Math.max(-0.7, Math.min(1.3, drag.tilt + y / 260))
+    wake()
+  }
+  const drop = () => { drag = null }
+  addEventListener('pointermove', move)
+  addEventListener('pointerup', drop)
+  addEventListener('pointercancel', drop)
+  box.onclick = (e) => { if (dragged) e.preventDefault() } // a turn that ends on a note does not open it
+  box.ondragstart = () => false
+  box.querySelectorAll('.zoom button').forEach((button) => {
+    button.onclick = () => { zoom = Math.max(0.7, Math.min(4, zoom * Number(button.value))); wake() }
+  })
+  const sizes = new ResizeObserver(resize)
+  const sight = new IntersectionObserver((entries) => { seen = entries.at(-1).isIntersecting; wake() })
+  sizes.observe(box)
+  sight.observe(box)
+  return {
+    view: () => ({ turn, tilt, zoom }),
+    /** Puts the brain into a page and marks the note that is open there, if any. */
+    show(place, note = null) {
+      here = note
+      picked = null
+      for (const node of nodes) node.el.classList.toggle('here', Boolean(note) && node.note === note)
+      place.append(box)
+      wake()
+    },
+    remove() {
+      cancelAnimationFrame(frame)
+      seen = false
+      sizes.disconnect()
+      sight.disconnect()
+      removeEventListener('pointermove', move)
+      removeEventListener('pointerup', drop)
+      removeEventListener('pointercancel', drop)
+    },
+  }
+}
+
+// ---- Pages --------------------------------------------------------------------------------
+function current() {
+  try {
+    return byId.get(decodeURIComponent(location.hash.slice(1)))
+  } catch {
+    return undefined
+  }
+}
+
+function drawHome() {
+  const count = notes.filter((note) => note.folder === 'wiki').length
+  const part = (id) => {
+    const note = byId.get(`memory/${id}`)
+    const body = note && markdown(withoutTitle(note))
+    return `<section class="text"><h2>${t[id]}</h2>${body || `<p class="empty">${t.nothing}</p>`}</section>`
+  }
+  $('#main').innerHTML = `<div class="hero"><h1>${count ? t.count(count) : t.title}</h1>
+    <p>${!loaded ? t.noData : count ? t.mapHelp : t.mapEmpty}</p></div>
+    <div class="columns">${part('last-session')}${part('open-topics')}</div>`
+  brain.show($('.hero'))
+}
+
+function drawNote(note) {
+  const back = notes.filter((other) => other !== note && other.links.has(note.name.toLowerCase()) && find(note.name) === note)
+  $('#main').innerHTML = `<div class="page"><article class="text"><p class="where"><a href="#">${HOUSE}${t.home}</a> / ${t[note.folder]}</p><h1>${escape(note.title)}</h1>
+    ${markdown(withoutTitle(note)) || `<p class="empty">${t.nothing}</p>`}
+    ${back.length ? `<div class="back-links"><h2>${t.backlinks}</h2>${back.map((other) => `<a href="${href(other)}">${escape(other.title)}</a>`).join('')}</div>` : ''}
+  </article><div class="beside"></div></div>`
+  brain.show($('.beside'), note)
+}
+
+function draw() {
+  const note = current()
+  note ? drawNote(note) : drawHome()
+  document.title = note ? `${note.title} · ${t.title}` : t.title
+  drawList()
+}
+
+function renewBrain() {
+  const next = createBrain() // takes over the angle of the old one
+  brain?.remove()
+  brain = next
+}
+
+function setOpen(open) {
+  $('aside').classList.toggle('open', open)
+  $('#all').setAttribute('aria-expanded', open)
+}
+$('#search').oninput = () => { setOpen(Boolean($('#search').value)); drawList() }
+$('#all').onclick = () => setOpen(!$('aside').classList.contains('open'))
+window.onhashchange = () => { setOpen(false); draw(); window.scrollTo(0, 0) }
+
+// ---- Loading: at start, and again whenever you come back to the page ------------------------
+window.showNotes = (raw) => {
+  const text = JSON.stringify(raw)
+  if (text === loaded) return
+  loaded = text
+  prepare(raw)
+  renewBrain()
+  draw()
+}
+function load() {
+  const script = document.createElement('script')
+  script.src = `notes-data.js?${Date.now()}`
+  script.onload = script.onerror = () => script.remove()
+  document.head.append(script)
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) load() })
+window.addEventListener('focus', load)
+renewBrain()
+draw()
+load()
+}
+</script>
+</body>
+</html>

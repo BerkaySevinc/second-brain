@@ -21,6 +21,13 @@ On the first run Claude asks how to address you. Requires Claude Code 2.1.277 or
 which reads `AGENTS.md`, and [Node.js](https://nodejs.org) 18 or later for the scripts. There
 must be no `CLAUDE.md` in this folder or above it (your own `~/.claude/CLAUDE.md` is fine).
 
+## See your notes
+
+Open `page/index.html` in a browser: your notes on a 3D brain, with the links between them, search, open topics, the last
+session and the journal. It needs no server and no internet, and only shows the notes; to change
+one, tell Claude. The page fills itself the first time Claude Code opens this folder and is
+refreshed after every reply.
+
 ## Automatic sync
 
 **If your copy is connected to a private repository, your notes are sent there by themselves.**
@@ -49,7 +56,9 @@ already be able to push without asking for a password. To turn sync off, remove 
 | `vault/journal/` | One file per day |
 | `vault/archive/` | Wiki notes no longer needed |
 | `vault/wiki/index.md` | List of the wiki notes, generated |
+| `page/index.html` | A page to browse the notes; reads `notes-data.js` beside it, a generated copy that stays out of Git |
 | `scripts/build-index.mjs` | Builds that list; run by the hooks in `.claude/settings.json` |
+| `scripts/build-page.mjs` | Builds the copy for the page; run by `build-index.mjs` |
 | `scripts/recall.mjs` | Finds notes related to your message by word matching, without a model call; each note once until the conversation is compacted |
 | `scripts/stop-words.mjs` | Turkish and English filler words that search ignores; add your language here |
 | `scripts/wiki.mjs`, `scripts/session-state.mjs` | Shared by the other scripts: reading the notes, small per-session values in the temp folder |

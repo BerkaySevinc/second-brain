@@ -1,6 +1,10 @@
 # Local settings
 .claude/settings.local.json
 CLAUDE.local.md
+
+# A copy of the notes for page/index.html, built on each computer
+/page/notes-data.js
+
 .obsidian/
 .DS_Store
 Thumbs.db
