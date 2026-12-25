@@ -67,6 +67,14 @@
               "${CLAUDE_PROJECT_DIR}/scripts/recall.mjs"
             ],
             "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "node",
+            "args": [
+              "${CLAUDE_PROJECT_DIR}/scripts/note-reminder.mjs"
+            ],
+            "timeout": 10
           }
         ]
       }

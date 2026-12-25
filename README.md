@@ -34,6 +34,7 @@ which reads `AGENTS.md`, and [Node.js](https://nodejs.org) for the scripts. Ther
 | `scripts/recall.mjs` | Finds notes related to your message by word matching, without a model call |
 | `scripts/stop-words.mjs` | Turkish and English filler words that search ignores; add your language here |
 | `scripts/wiki.mjs` | Reads the wiki notes for the other scripts |
+| `scripts/note-reminder.mjs` | After 8 messages without a new note, asks Claude to check if anything is worth saving |
 | `scripts/compact-notes.mjs` | Carries unsaved notes through compaction; run by the same hooks |
 
 You can also open `vault/` in Obsidian.
