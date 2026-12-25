@@ -1,69 +1,98 @@
-# Second Brain
+# 🧠 second-brain
 
-A small, plain-Markdown memory for Claude Code. Claude takes the notes while you talk
-and reads them back in the next session. You only talk; Claude decides what to save and keeps
-it organised. The only code is a few small scripts, run by
-hooks: they keep the list of notes up to date, point Claude to notes related to your message,
-save loose ends when a long conversation is compacted, and sync your notes with your private
-Git repository.
+A zero-effort second brain run by Claude. Just talk, it takes the notes.
 
-This repository is an empty starting point. Make your own copy and it becomes yours: your
-notes are saved, versioned and backed up in your copy.
+<img src="assets/preview.webp" width="100%" alt="A slowly turning 3D brain with sample notes on it, linked by lines"/>
 
-## Start
+---
 
-1. Make your own **private** repository from this one: on GitHub, "Use this template" if
-   the button is there, otherwise clone it and push it to a new private repository. Do not
-   use a fork: a fork of a public repository is public too.
-2. Clone your repository, open the folder in Claude Code and say hello.
+<br>
 
-On the first run Claude asks how to address you. Requires Claude Code 2.1.277 or later,
-which reads `AGENTS.md`, and [Node.js](https://nodejs.org) 18 or later for the scripts. There
-must be no `CLAUDE.md` in this folder or above it (your own `~/.claude/CLAUDE.md` is fine).
+## ✨ Features
 
-## See your notes
+- **You only talk**: Claude decides what to save, where it goes, and keeps it tidy
+- **It remembers**: every session starts where the last one ended
+- **Finds the right note**: notes related to your message are handed to Claude, without a model call
+- **Syncs by itself**: notes go to your private repository after each reply
+- **See it**: browse your notes on a 3D brain
+- **Yours**: plain Markdown files, no dependencies, no server
 
-Open `page/index.html` in a browser: your notes on a 3D brain, with the links between them, search, open topics, the last
-session and the journal. It needs no server and no internet, and only shows the notes; to change
-one, tell Claude. The page fills itself the first time Claude Code opens this folder and is
-refreshed after every reply.
+<br>
 
-## Automatic sync
+---
 
-**If your copy is connected to a private repository, your notes are sent there by themselves.**
+<br>
 
-- New notes are committed and pushed after each reply. Only `vault/`: changes to anything else
-  are yours to commit.
-- Notes from your other computers are pulled when a session opens, and in a session left open
-  when you write and an hour has passed.
-- When a note changed on two computers, both texts are kept and Claude tidies up.
-- Nothing is sent when the repository is public, when that cannot be ruled out, or when a note
-  seems to hold a password or key. You see a line starting with `sync:` instead.
-- Without a repository or a remote, nothing happens and your notes stay on your computer.
+## 🚀 Quick Start
 
-It works with GitHub, GitLab, Bitbucket and other hosts that serve Git over HTTPS. Azure DevOps
-does not tell strangers whether a repository is public, so nothing is sent there. Git must
-already be able to push without asking for a password. To turn sync off, remove the
-`sync.mjs` hooks from `.claude/settings.json`.
+1. Click **Use this template** and make your repository **private**.
+2. Clone it and open the folder in **Claude Code**.
+3. Say hello. 👋
 
-## Layout
+> ⚠️ Do not fork it: a fork of a public repository is public too, and so would be your notes.
 
-| Path | Contents |
-| --- | --- |
-| `AGENTS.md` | The rules Claude follows |
-| `vault/wiki/` | Topic notes Claude writes |
+> ℹ️ Needs Claude Code 2.1.277+ and [Node.js](https://nodejs.org) 18+. There must be no `CLAUDE.md` in this folder or above it (`~/.claude/CLAUDE.md` is fine).
+
+<br>
+
+---
+
+<br>
+
+## 👀 See your notes
+
+Open `page/index.html` in your browser. It updates after every reply.
+
+To change a note, tell Claude. You can also open `vault/` in Obsidian.
+
+<br>
+
+---
+
+<br>
+
+## 🔄 Sync
+
+Works with GitHub, GitLab, Bitbucket and other Git hosts, once Git can push without asking for a password.
+
+- 🔒 **Private only**: nothing is sent if the repository is public, or might be
+- 🔑 **No secrets**: nothing is sent if a note seems to hold a password or key
+- 💻 **Many computers**: if a note changed on two of them, both texts are kept
+- 📁 **Only your notes**: changes outside `vault/` are yours to commit
+
+> ℹ️ If something is not sent, a line starting with `sync:` tells you why. Azure DevOps is not supported. To turn sync off, remove the `sync.mjs` hooks from `.claude/settings.json`.
+
+<br>
+
+---
+
+<br>
+
+## 📂 What's inside
+
+| Path | What it is |
+|------|------------|
+| `vault/wiki/` | Notes, one per topic |
 | `vault/memory/` | Your profile, open topics and last session |
 | `vault/journal/` | One file per day |
-| `vault/archive/` | Wiki notes no longer needed |
-| `vault/wiki/index.md` | List of the wiki notes, generated |
-| `page/index.html` | A page to browse the notes; reads `notes-data.js` beside it, a generated copy that stays out of Git |
-| `scripts/build-index.mjs` | Builds that list; run by the hooks in `.claude/settings.json` |
-| `scripts/build-page.mjs` | Builds the copy for the page; run by `build-index.mjs` |
-| `scripts/recall.mjs` | Finds notes related to your message by word matching, without a model call; each note once until the conversation is compacted |
-| `scripts/stop-words.mjs` | Turkish and English filler words that search ignores; add your language here |
-| `scripts/wiki.mjs`, `scripts/session-state.mjs` | Shared by the other scripts: reading the notes, small per-session values in the temp folder |
-| `scripts/note-reminder.mjs` | After 8 messages without a new note, asks Claude to check if anything is worth saving |
-| `scripts/sync.mjs` | Pulls and pushes the notes; `visibility.mjs` and `secrets.mjs` hold its two checks |
-| `scripts/compact-notes.mjs` | Carries unsaved notes through compaction; run by the same hooks |
+| `vault/archive/` | Notes no longer needed |
+| `page/` | The page that shows your notes |
+| `AGENTS.md` | The rules Claude follows |
+| `scripts/` | Small scripts, run by the hooks in `.claude/settings.json` |
 
-You can also open `vault/` in Obsidian.
+<details>
+<summary>⚙️ The scripts</summary>
+<br>
+
+| Script | What it does |
+|--------|--------------|
+| `build-index.mjs` | Lists the notes in `vault/wiki/index.md` |
+| `build-page.mjs` | Prepares the notes for the page |
+| `recall.mjs` | Finds notes related to your message |
+| `stop-words.mjs` | Filler words the search ignores, in English and Turkish. Add your language here |
+| `note-reminder.mjs` | Every 8 messages without a new note, asks Claude to check for something worth saving |
+| `compact-notes.mjs` | Keeps unsaved notes when a long conversation is compacted |
+| `sync.mjs` | Pulls and pushes the notes. `visibility.mjs` and `secrets.mjs` are its safety checks |
+| `wiki.mjs`, `session-state.mjs` | Shared by the others |
+
+</details>
