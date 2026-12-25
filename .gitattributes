@@ -1,0 +1,2 @@
+# When a note changed on two computers, keep both texts instead of stopping with a conflict.
+/vault/**/*.md merge=union

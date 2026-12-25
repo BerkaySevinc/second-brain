@@ -26,6 +26,20 @@
             "timeout": 10
           }
         ]
+      },
+      {
+        "matcher": "startup|resume|clear|fork",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": [
+              "${CLAUDE_PROJECT_DIR}/scripts/sync.mjs",
+              "start"
+            ],
+            "timeout": 20
+          }
+        ]
       }
     ],
     "Stop": [
@@ -38,6 +52,16 @@
               "${CLAUDE_PROJECT_DIR}/scripts/build-index.mjs"
             ],
             "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "node",
+            "args": [
+              "${CLAUDE_PROJECT_DIR}/scripts/sync.mjs",
+              "stop"
+            ],
+            "timeout": 120,
+            "async": true
           }
         ]
       }
@@ -75,6 +99,15 @@
               "${CLAUDE_PROJECT_DIR}/scripts/note-reminder.mjs"
             ],
             "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "node",
+            "args": [
+              "${CLAUDE_PROJECT_DIR}/scripts/sync.mjs",
+              "message"
+            ],
+            "timeout": 20
           }
         ]
       }
